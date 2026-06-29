@@ -1,0 +1,28 @@
+# ============================================================
+# Agent 框架依赖清单
+# ============================================================
+
+# ---- LLM 接口 ----
+openai>=1.0.0          # OpenAI SDK（LLM 调用、工具调用格式）
+
+# ---- 配置管理 ----
+pyyaml>=6.0            # YAML 配置文件解析（后续使用）
+
+# ---- HTTP 客户端（http_request / web_search 工具） ----
+httpx>=0.27.0
+
+# ---- 知识存储（可选） ----
+# KNOWLEDGE_STORE=milvus 时需要
+# pymilvus>=2.3.0
+# KNOWLEDGE_STORE=file 时自动使用内置 JSON 存储
+
+# ---- Embedding（可选） ----
+# 安装后 EmbeddingService 自动使用本地模型
+# sentence-transformers>=2.2.0
+
+# ---- 测试 ----
+pytest>=7.0            # 测试框架
+pytest-asyncio>=0.21   # 异步测试支持
+
+# ---- 配置管理 ----
+python-dotenv>=1.0.0    # .env 文件加载

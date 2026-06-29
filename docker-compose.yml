@@ -1,0 +1,89 @@
+# Agent 框架 — Docker Compose 编排
+# 使用: docker compose up -d
+# 交互: docker compose exec agent python entry.py -i
+
+version: "3.9"
+
+services:
+  agent:
+    build: .
+    container_name: meta-agent
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - OPENAI_MODEL=${OPENAI_MODEL:-gpt-4o}
+      - AGENT_MAX_ITERATIONS=${AGENT_MAX_ITERATIONS:-90}
+    volumes:
+      # 挂载 skills 和 memory 目录以实现持久化
+      - ./skills:/app/skills
+      - ./memory:/app/memory
+      - ./MEMORY.md:/app/MEMORY.md
+      - ./USER.md:/app/USER.md
+    working_dir: /app
+    entrypoint: ["python", "entry.py"]
+    # 默认启动交互模式
+    command: ["--interactive"]
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+
+  # Milvus 向量数据库（知识存储后端）
+  milvus:
+    image: milvusdb/milvus:latest
+    container_name: agent-milvus
+    environment:
+      ETCD_ENDPOINTS: etcd:2379
+      MINIO_ADDRESS: minio:9000
+    ports:
+      - "19530:19530"
+    volumes:
+      - milvus_data:/var/lib/milvus
+    restart: unless-stopped
+    command: ["milvus", "run", "standalone"]
+    profiles:
+      - with-knowledge
+
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: agent-etcd
+    environment:
+      ETCD_AUTO_COMPACTION_MODE: revision
+      ETCD_AUTO_COMPACTION_RETENTION: "1000"
+      ETCD_QUOTA_BACKEND_BYTES: "4294967296"
+    command: >
+      etcd --advertise-client-urls http://0.0.0.0:2379
+           --listen-client-urls http://0.0.0.0:2379
+    profiles:
+      - with-knowledge
+
+  minio:
+    image: minio/minio:latest
+    container_name: agent-minio
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    command: server /minio-data
+    volumes:
+      - minio_data:/minio-data
+    profiles:
+      - with-knowledge
+
+  # MySQL 服务（可选，供 Agent 管理）
+  mysql:
+    image: mysql:8.0
+    container_name: agent-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root123}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-agent_db}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    restart: unless-stopped
+    profiles:
+      - with-mysql
+
+volumes:
+  milvus_data:
+  minio_data:
+  mysql_data:
